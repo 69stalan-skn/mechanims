@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mechanism Quest - ผจญภัยเรียงลำดับกลไก</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Sarabun (อ่านง่าย ชัดเจน) -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            background: linear-gradient(135deg, #a5f3fc 0%, #c4b5fd 35%, #fbcfe8 70%, #fef08a 100%);
+            background-size: 300% 300%;
+            animation: gradientBG 15s ease infinite;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Floating playful background shapes */
+        .bg-shape {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(2px);
+            opacity: 0.45;
+            pointer-events: none;
+            z-index: 0;
+            animation: floatShape 12s ease-in-out infinite alternate;
+        }
+        @keyframes floatShape {
+            0% { transform: translateY(0px) rotate(0deg); }
+            100% { transform: translateY(-28px) rotate(12deg); }
+        }
+
+        /* Draggable colorful block */
+        .quest-block {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border: 3px solid #6366f1;
+            box-shadow: 0 6px 0 #4f46e5, 0 12px 20px rgba(79, 70, 229, 0.2);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.2s ease;
+            cursor: grab;
+        }
+        .quest-block:hover {
+            transform: translateY(-2px);
+            border-color: #ec4899;
+            box-shadow: 0 8px 0 #db2777, 0 14px 24px rgba(219, 39, 119, 0.25);
+        }
+        .quest-block:active, .quest-block.dragging {
+            cursor: grabbing;
+            transform: scale(1.04) rotate(-1deg);
+            border-color: #f59e0b;
+            box-shadow: 0 10px 28px rgba(245, 158, 11, 0.45);
+            z-index: 9999 !important;
+        }
+
+        /* Drop Slot Styles */
+        .drop-slot {
+            background: rgba(255, 255, 255, 0.72);
+            border: 3px dashed #818cf8;
+            transition: all 0.2s ease;
+        }
+        .drop-slot.hovered {
+            border-color: #10b981;
+            background: rgba(209, 250, 229, 0.9);
+            transform: scale(1.02);
+        }
+        .drop-slot.filled {
+            border-style: solid;
+            border-color: #6366f1;
+            background: rgba(238, 242, 255, 0.95);
+        }
+
+        /* Bubble button effect */
+        .btn-3d {
+            transition: all 0.12s ease;
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2) !important;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col justify-between min-h-screen">
+
+    <!-- Decorative Background Shapes -->
+    <div class="bg-shape w-48 h-48 bg-yellow-300 top-10 left-10"></div>
+    <div class="bg-shape w-64 h-64 bg-pink-300 bottom-10 right-16" style="animation-delay: -4s;"></div>
+    <div class="bg-shape w-40 h-40 bg-sky-300 top-1/2 left-1/3" style="animation-delay: -7s;"></div>
+
+    <!-- Fullscreen Desktop Wrapper -->
+    <div class="relative z-10 w-full max-w-7xl mx-auto flex-1 flex flex-col p-4 sm:p-6 lg:p-8 gap-5">
+
+        <!-- Top Header Bar -->
+        <header class="flex flex-wrap items-center justify-between gap-4 bg-white/85 backdrop-blur-md border-4 border-indigo-400 rounded-3xl px-6 py-3.5 shadow-xl">
+            <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-3xl shadow-md border-2 border-white">
+                    ⚙️
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent leading-tight">
+                        Mechanism Quest
+                    </h1>
+                    <p class="text-xs sm:text-sm font-medium text-slate-500">
+                        ภารกิจแก้ปัญหาด้วยกลไก (ระดับ ม.1) • ด่านที่ <span id="level-indicator" class="text-indigo-600 font-bold text-base">1 / 5</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div id="player-info-badge" class="hidden sm:flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-50 border-2 border-indigo-200 text-indigo-800 font-semibold text-sm">
+                    <span>👤</span> <span id="header-player-info">-</span>
+                </div>
+                <div class="px-5 py-2 rounded-2xl bg-amber-100 border-2 border-amber-400 text-amber-800 font-bold text-base sm:text-lg flex items-center gap-2 shadow-sm">
+                    <span>⭐</span> คะแนน: <span id="score-display">0</span> / 10
+                </div>
+            </div>
+        </header>
+
+        <!-- Start Screen / Player Registration Modal -->
+        <div id="start-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-indigo-950/60 backdrop-blur-md p-4">
+            <div class="bg-white border-4 border-indigo-400 rounded-[2.5rem] p-7 sm:p-9 max-w-xl w-full shadow-2xl">
+                <div class="text-center mb-5">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-3xl bg-gradient-to-br from-pink-400 via-purple-500 to-indigo-500 flex items-center justify-center text-4xl shadow-lg border-4 border-white">
+                        🎮
+                    </div>
+                    <h2 class="text-3xl font-extrabold text-indigo-900 mb-1">
+                        Mechanism Quest
+                    </h2>
+                    <p class="text-slate-600 text-base">
+                        กรอกข้อมูลนักเรียนก่อนเริ่มภารกิจเรียงลำดับกลไก (5 ด่าน)
+                    </p>
+                </div>
+
+                <!-- Registration Form -->
+                <div class="space-y-4 mb-6 text-left">
+                    <div>
+                        <label for="player-name" class="block text-sm font-bold text-slate-700 mb-1.5">ชื่อ - นามสกุล <span class="text-rose-500">*</span></label>
+                        <input id="player-name" type="text" placeholder="เช่น ด.ช. อินเตอร์ กลไกดี"
+                            class="w-full px-4 py-3 rounded-2xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none text-base text-slate-800 bg-slate-50">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="player-class" class="block text-sm font-bold text-slate-700 mb-1.5">ชั้น <span class="text-rose-500">*</span></label>
+                            <input id="player-class" type="text" placeholder="เช่น ม.1/1"
+                                class="w-full px-4 py-3 rounded-2xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none text-base text-slate-800 bg-slate-50">
+                        </div>
+                        <div>
+                            <label for="player-no" class="block text-sm font-bold text-slate-700 mb-1.5">เลขที่ <span class="text-rose-500">*</span></label>
+                            <input id="player-no" type="text" placeholder="เช่น 12"
+                                class="w-full px-4 py-3 rounded-2xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none text-base text-slate-800 bg-slate-50">
+                        </div>
+                    </div>
+                    <p id="form-error" class="text-rose-600 text-sm font-semibold hidden">
+                        กรุณากรอก ชื่อ-นามสกุล, ชั้น และเลขที่ ให้ครบถ้วนก่อนเริ่มเกมครับ
+                    </p>
+                </div>
+
+                <button id="start-btn" class="btn-3d w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-white font-extrabold text-xl shadow-[0_6px_0_#0f766e]">
+                    🚀 เริ่มเล่นเกมเลย!
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Game Workspace (2-Column Fullscreen Layout on Desktop) -->
+        <main id="game-area" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch hidden">
+
+            <!-- Left Column: Scenario & Draggable Blocks Pool -->
+            <div class="lg:col-span-6 flex flex-col gap-5">
+                <!-- Scenario Card -->
+                <section class="bg-white/90 backdrop-blur-md border-4 border-pink-400 rounded-3xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-start gap-4">
+                        <div id="scenario-icon" class="w-20 h-20 rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 border-2 border-pink-300 flex items-center justify-center text-5xl shrink-0 shadow-inner">
+                            ☕
+                        </div>
+                        <div class="flex-1">
+                            <span id="scenario-tag" class="inline-block px-3 py-1 rounded-full bg-pink-500 text-white text-xs font-bold mb-2 shadow-sm">
+                                กลไกเฟือง
+                            </span>
+                            <h2 id="scenario-title" class="text-xl sm:text-2xl font-bold text-slate-800 mb-1.5">
+                                ชื่อสถานการณ์
+                            </h2>
+                            <p id="scenario-desc" class="text-sm sm:text-base text-slate-600 leading-relaxed">
+                                คำอธิบายสถานการณ์...
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Blocks Pool -->
+                <section class="flex-1 bg-white/80 backdrop-blur-md border-4 border-sky-400 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col">
+                    <h3 class="text-base sm:text-lg font-bold text-sky-700 mb-4 flex items-center gap-2">
+                        <span>🧩</span> บล็อกขั้นตอน (ลากไปวางฝั่งขวา)
+                    </h3>
+                    <div id="blocks-pool" class="flex-1 flex flex-col gap-3 min-h-[240px]">
+                        <!-- Blocks injected by JS -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column: Target Drop Slots (1 -> 4) -->
+            <div class="lg:col-span-6 flex flex-col gap-5">
+                <section class="flex-1 bg-white/85 backdrop-blur-md border-4 border-indigo-400 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-indigo-700 mb-4 flex items-center gap-2">
+                            <span>🎯</span> เรียงลำดับขั้นตอนที่ 1 → 4 ให้ถูกต้อง
+                        </h3>
+                        <div id="slots-container" class="flex flex-col gap-3.5">
+                            <!-- Slots injected by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons inside right panel for desktop comfort -->
+                    <div class="flex items-center gap-4 mt-6 pt-4 border-t-2 border-indigo-100">
+                        <button id="reset-level-btn" class="btn-3d px-6 py-3.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-base shadow-[0_5px_0_#94a3b8]">
+                            ↺ เรียงใหม่
+                        </button>
+                        <button id="check-answer-btn" class="btn-3d flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white font-extrabold text-lg shadow-[0_5px_0_#4338ca]">
+                            ✓ ตรวจคำตอบ
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+        </main>
+
+        <!-- Feedback Modal -->
+        <div id="feedback-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 hidden">
+            <div id="feedback-card" class="bg-white border-4 rounded-[2rem] p-8 max-w-md w-full text-center shadow-2xl">
+                <div id="feedback-icon" class="text-6xl mb-3">🎉</div>
+                <h3 id="feedback-title" class="text-2xl font-extrabold mb-2">ถูกต้องยอดเยี่ยม!</h3>
+                <p id="feedback-desc" class="text-slate-600 text-base mb-6 leading-relaxed"></p>
+                <button id="feedback-btn" class="btn-3d w-full py-3.5 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-lg shadow-[0_5px_0_#4338ca]">
+                    ไปด่านต่อไป
+                </button>
+            </div>
+        </div>
+
+        <!-- Victory Screen -->
+        <div id="victory-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-indigo-950/70 backdrop-blur-md p-4 hidden">
+            <div class="bg-white border-4 border-amber-400 rounded-[2.5rem] p-8 sm:p-10 max-w-lg w-full text-center shadow-2xl">
+                <div class="text-7xl mb-4 animate-bounce">🏆</div>
+                <h2 class="text-3xl font-extrabold text-amber-500 mb-2">ยินดีด้วย! พิชิตครบ 5 ด่านแล้ว</h2>
+                <p id="victory-player-info" class="text-indigo-700 font-bold text-lg mb-2"></p>
+                <p class="text-slate-600 text-base mb-6">
+                    คุณสามารถวิเคราะห์และเรียงลำดับการทำงานของกลไกแก้ปัญหาได้เก่งมากๆ เลย!
+                </p>
+                <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 mb-7">
+                    <p class="text-sm font-medium text-amber-700">คะแนนรวมทั้งหมด</p>
+                    <p class="text-5xl font-extrabold text-indigo-600 mt-1"><span id="final-score">0</span> / 10</p>
+                </div>
+                <button id="play-again-btn" class="btn-3d w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-extrabold text-xl shadow-[0_6px_0_#be123c]">
+                    เล่นใหม่อีกครั้ง
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 5 Brand-New Scenarios (NOT duplicating any worksheet questions) ---
+        const scenarios = [
+            {
+                id: 1,
+                icon: "☕",
+                tag: "กลไกเฟืองทดกำลัง",
+                title: "เครื่องบดกาแฟมือหมุน",
+                desc: "บาริสต้าต้องการบดเมล็ดกาแฟที่แข็งให้ละเอียดโดยออกแรงน้อยที่สุด จงเรียงลำดับการทำงานของเครื่องบดกาแฟมือหมุน",
+                steps: [
+                    "ออกแรงหมุนที่มือจับด้านบนของเครื่องบด",
+                    "แกนหมุนส่งแรงไปยังเฟืองขับขนาดเล็ก",
+                    "เฟืองขับขบกับเฟืองตามขนาดใหญ่เพื่อทดกำลังผ่อนแรง",
+                    "เฟืองบดหมุนและบดเมล็ดกาแฟให้ละเอียดได้ง่าย"
+                ]
+            },
+            {
+                id: 2,
+                icon: "🥤",
+                tag: "กลไกเฟืองความเร็วสูง",
+                title: "เครื่องปั่นน้ำผลไม้ไฟฟ้า",
+                desc: "ร้านน้ำปั่นใช้เครื่องปั่นไฟฟ้าเพื่อให้ผลไม้และน้ำแข็งละเอียดอย่างรวดเร็ว จงเรียงลำดับขั้นตอนการทำงานให้ถูกต้อง",
+                steps: [
+                    "เปิดสวิตช์จ่ายกระแสไฟฟ้าให้มอเตอร์ทำงาน",
+                    "มอเตอร์หมุนแกนเฟืองขับด้วยความเร็วสูง",
+                    "ชุดเฟืองส่งผ่านการหมุนไปยังแกนใบมีดโดยไม่ลื่นไถล",
+                    "ใบมีดหมุนตัดผลไม้และน้ำแข็งให้ละเอียดเป็นเนื้อเดียวกัน"
+                ]
+            },
+            {
+                id: 3,
+                icon: "🔩",
+                tag: "กลไกลูกเบี้ยวกระแทก",
+                title: "สว่านโรทารีเจาะคอนกรีต",
+                desc: "ช่างก่อสร้างใช้สว่านโรทารีเพื่อเจาะผนังคอนกรีตที่แข็งมาก จงเรียงลำดับการทำงานของกลไกลูกเบี้ยวภายในสว่าน",
+                steps: [
+                    "กดไกสว่านเพื่อเริ่มหมุนมอเตอร์ไฟฟ้า (การหมุน)",
+                    "มอเตอร์ส่งแรงหมุนเข้าสู่ชุดกลไกลูกเบี้ยว",
+                    "ลูกเบี้ยวเปลี่ยนการหมุนให้ดันลูกสูบกระแทกไป-กลับ",
+                    "ดอกสว่านเคลื่อนที่กระแทกไปข้างหน้าอย่างต่อเนื่องเพื่อเจาะคอนกรีต"
+                ]
+            },
+            {
+                id: 4,
+                icon: "✏️",
+                tag: "เฟืองจักรวาล (ผสม)",
+                title: "กบเหลาดินสอแบบมือหมุน",
+                desc: "น้องมินใช้กบเหลาดินสอแบบมือหมุนเพื่อให้ไส้ดินสอแหลมสวยสม่ำเสมอ จงเรียงลำดับการทำงานของระบบเฟืองจักรวาล",
+                steps: [
+                    "เสียบแท่งดินสอเข้าตัวยึดและหมุนด้ามหมุนด้านหลัง",
+                    "แรงหมุนส่งผ่านแกนกลางเข้าสู่ระบบเฟืองจักรวาล",
+                    "ใบมีดเกลียวหมุนรอบตัวเองพร้อมหมุนวนรอบแท่งดินสอ",
+                    "เนื้อไม้ถูกเฉือนออกและดินสอถูกดึงเข้าไปด้านในอัตโนมัติ"
+                ]
+            },
+            {
+                id: 5,
+                icon: "🔐",
+                tag: "หลักการลูกเบี้ยว",
+                title: "การปลดล็อกแม่กุญแจ",
+                desc: "คุณพ่อเสียบลูกกุญแจที่ตรงร่องเข้าไปในแม่กุญแจแบบพินทัมเบลอร์เพื่อเปิดประตู จงเรียงลำดับการทำงานให้ถูกต้อง",
+                steps: [
+                    "เสียบลูกกุญแจที่มีร่องฟันเข้าไปในรูกุญแจ",
+                    "ร่องฟันของกุญแจ (ทำหน้าที่คล้ายลูกเบี้ยว) ดันสลักพินด้านใน",
+                    "สลักพินเคลื่อนที่ขึ้น-ลงจนเสมอกันในแนวเส้นปลดล็อก",
+                    "สามารถบิดหมุนแกนกุญแจเพื่อปลดล็อกแม่กุญแจได้สำเร็จ"
+                ]
+            }
+        ];
+
+        // --- Game State ---
+        let currentLevel = 0;
+        let score = 0;
+        let slotAssignments = [null, null, null, null];
+        let playerInfo = { name: '', classRoom: '', number: '' };
+
+        // --- Start Game (with validation) ---
+        document.getElementById('start-btn').addEventListener('click', () => {
+            const nameVal = document.getElementById('player-name').value.trim();
+            const classVal = document.getElementById('player-class').value.trim();
+            const noVal = document.getElementById('player-no').value.trim();
+            const errorEl = document.getElementById('form-error');
+
+            if (!nameVal || !classVal || !noVal) {
+                errorEl.classList.remove('hidden');
+                return;
+            }
+            errorEl.classList.add('hidden');
+            playerInfo = { name: nameVal, classRoom: classVal, number: noVal };
+
+            document.getElementById('header-player-info').textContent = `${playerInfo.name} (${playerInfo.classRoom} เลขที่ ${playerInfo.number})`;
+            document.getElementById('player-info-badge').classList.remove('hidden');
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-area').classList.remove('hidden');
+            currentLevel = 0;
+            score = 0;
+            updateScoreUI();
+            loadLevel(currentLevel);
+        });
+
+        function updateScoreUI() {
+            document.getElementById('score-display').textContent = score;
+        }
+
+        function shuffle(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // --- Load Level ---
+        function loadLevel(idx) {
+            const data = scenarios[idx];
+            slotAssignments = [null, null, null, null];
+
+            document.getElementById('level-indicator').textContent = `${idx + 1} / ${scenarios.length}`;
+            document.getElementById('scenario-icon').textContent = data.icon;
+            document.getElementById('scenario-tag').textContent = data.tag;
+            document.getElementById('scenario-title').textContent = data.title;
+            document.getElementById('scenario-desc').textContent = data.desc;
+
+            renderSlots();
+            renderBlocksPool(data.steps);
+        }
+
+        function renderSlots() {
+            const container = document.getElementById('slots-container');
+            container.innerHTML = '';
+            const colors = ['bg-rose-500', 'bg-amber-500', 'bg-emerald-500', 'bg-sky-500'];
+            for (let i = 0; i < 4; i++) {
+                const slot = document.createElement('div');
+                slot.className = "drop-slot rounded-2xl p-3 sm:p-3.5 flex items-center gap-3.5 min-h-[68px]";
+                slot.dataset.slotIndex = i;
+                slot.innerHTML = `
+                    <span class="w-9 h-9 rounded-xl ${colors[i]} text-white font-extrabold text-lg flex items-center justify-center shrink-0 shadow-sm">
+                        ${i + 1}
+                    </span>
+                    <div class="slot-content flex-1 text-sm sm:text-base text-slate-400 italic font-medium">
+                        วางขั้นตอนที่ ${i + 1} ที่นี่
+                    </div>
+                `;
+                container.appendChild(slot);
+            }
+        }
+
+        function renderBlocksPool(steps) {
+            const pool = document.getElementById('blocks-pool');
+            pool.innerHTML = '';
+            const items = steps.map((text, stepIndex) => ({ text, stepIndex }));
+            const shuffled = shuffle(items);
+
+            shuffled.forEach(item => {
+                const block = document.createElement('div');
+                block.className = "quest-block rounded-2xl px-4 py-3.5 text-sm sm:text-base text-slate-800 font-semibold flex items-center gap-3";
+                block.dataset.stepIndex = item.stepIndex;
+                block.innerHTML = `<span class="text-indigo-400 text-lg shrink-0">⋮⋮</span><span>${item.text}</span>`;
+                attachDragListeners(block);
+                pool.appendChild(block);
+            });
+        }
+
+        // --- Pointer Drag & Drop ---
+        let activeDragEl = null;
+        let ghostEl = null;
+        let hoveredSlot = null;
+
+        function attachDragListeners(el) {
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                activeDragEl = el;
+
+                const rect = el.getBoundingClientRect();
+                ghostEl = el.cloneNode(true);
+                ghostEl.classList.add('dragging');
+                ghostEl.style.position = 'fixed';
+                ghostEl.style.width = rect.width + 'px';
+                ghostEl.style.left = (e.clientX - rect.width / 2) + 'px';
+                ghostEl.style.top = (e.clientY - rect.height / 2) + 'px';
+                ghostEl.style.pointerEvents = 'none';
+                document.body.appendChild(ghostEl);
+
+                el.style.opacity = '0.3';
+            });
+        }
+
+        document.addEventListener('pointermove', (e) => {
+            if (!ghostEl) return;
+            e.preventDefault();
+            ghostEl.style.left = (e.clientX - ghostEl.offsetWidth / 2) + 'px';
+            ghostEl.style.top = (e.clientY - ghostEl.offsetHeight / 2) + 'px';
+
+            const slots = document.querySelectorAll('.drop-slot');
+            hoveredSlot = null;
+            slots.forEach(s => {
+                const r = s.getBoundingClientRect();
+                if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+                    s.classList.add('hovered');
+                    hoveredSlot = s;
+                } else {
+                    s.classList.remove('hovered');
+                }
+            });
+        });
+
+        document.addEventListener('pointerup', () => {
+            if (!activeDragEl || !ghostEl) return;
+
+            activeDragEl.style.opacity = '1';
+            ghostEl.remove();
+            ghostEl = null;
+
+            const stepIndex = parseInt(activeDragEl.dataset.stepIndex);
+            const pool = document.getElementById('blocks-pool');
+
+            if (hoveredSlot) {
+                hoveredSlot.classList.remove('hovered');
+                const targetSlotIdx = parseInt(hoveredSlot.dataset.slotIndex);
+
+                const oldSlotIdx = slotAssignments.indexOf(stepIndex);
+                if (oldSlotIdx !== -1) {
+                    slotAssignments[oldSlotIdx] = null;
+                    clearSlotUI(oldSlotIdx);
+                }
+
+                const existingStep = slotAssignments[targetSlotIdx];
+                if (existingStep !== null && existingStep !== stepIndex) {
+                    const existingBlock = document.querySelector(`.quest-block[data-step-index="${existingStep}"]`);
+                    if (existingBlock) pool.appendChild(existingBlock);
+                }
+
+                slotAssignments[targetSlotIdx] = stepIndex;
+                const contentDiv = hoveredSlot.querySelector('.slot-content');
+                contentDiv.innerHTML = '';
+                contentDiv.classList.remove('italic', 'text-slate-400');
+                contentDiv.appendChild(activeDragEl);
+                hoveredSlot.classList.add('filled');
+            } else {
+                const oldSlotIdx = slotAssignments.indexOf(stepIndex);
+                if (oldSlotIdx !== -1) {
+                    slotAssignments[oldSlotIdx] = null;
+                    clearSlotUI(oldSlotIdx);
+                }
+                pool.appendChild(activeDragEl);
+            }
+
+            activeDragEl = null;
+            hoveredSlot = null;
+        });
+
+        function clearSlotUI(slotIdx) {
+            const slot = document.querySelector(`.drop-slot[data-slot-index="${slotIdx}"]`);
+            if (!slot) return;
+            slot.classList.remove('filled');
+            const contentDiv = slot.querySelector('.slot-content');
+            contentDiv.className = "slot-content flex-1 text-sm sm:text-base text-slate-400 italic font-medium";
+            contentDiv.textContent = `วางขั้นตอนที่ ${slotIdx + 1} ที่นี่`;
+        }
+
+        // --- Controls ---
+        document.getElementById('reset-level-btn').addEventListener('click', () => {
+            loadLevel(currentLevel);
+        });
+
+        document.getElementById('check-answer-btn').addEventListener('click', () => {
+            if (slotAssignments.includes(null)) {
+                showFeedback(false, "วางบล็อกให้ครบทั้ง 4 ช่องก่อนนะ!", "ลากบล็อกขั้นตอนจากฝั่งซ้ายมาใส่ให้ครบทุกหมายเลขก่อนกดตรวจคำตอบครับ", true);
+                return;
+            }
+
+            const isCorrect = slotAssignments.every((val, idx) => val === idx);
+            if (isCorrect) {
+                score += 2;
+                updateScoreUI();
+                const isLast = currentLevel === scenarios.length - 1;
+                showFeedback(
+                    true,
+                    "ถูกต้องยอดเยี่ยม! (+2 คะแนน)",
+                    `คุณเรียงลำดับการทำงานของ "${scenarios[currentLevel].title}" ได้ถูกต้องครบถ้วน!`,
+                    false,
+                    isLast
+                );
+            } else {
+                showFeedback(
+                    false,
+                    "ยังไม่ถูกทั้งหมดนะ ลองสลับดูอีกนิด!",
+                    "สังเกตลำดับจากจุดเริ่มต้น (ต้นทาง) → กลไกทำงาน/ส่งผ่านแรง → ผลลัพธ์ปลายทาง แล้วลองอีกครั้งครับ",
+                    true
+                );
+            }
+        });
+
+        function showFeedback(isSuccess, title, desc, stayOnLevel, isLast = false) {
+            const modal = document.getElementById('feedback-modal');
+            const card = document.getElementById('feedback-card');
+            const icon = document.getElementById('feedback-icon');
+            const titleEl = document.getElementById('feedback-title');
+            const descEl = document.getElementById('feedback-desc');
+            const btn = document.getElementById('feedback-btn');
+
+            icon.textContent = isSuccess ? "🎉" : "💡";
+            titleEl.textContent = title;
+            titleEl.className = `text-2xl font-extrabold mb-2 ${isSuccess ? 'text-emerald-600' : 'text-amber-600'}`;
+            card.className = `bg-white border-4 rounded-[2rem] p-8 max-w-md w-full text-center shadow-2xl ${isSuccess ? 'border-emerald-400' : 'border-amber-400'}`;
+            descEl.textContent = desc;
+
+            btn.textContent = stayOnLevel ? "ลองเรียงใหม่" : (isLast ? "ดูสรุปคะแนน" : "ไปด่านต่อไป →");
+            btn.className = `btn-3d w-full py-3.5 rounded-2xl text-white font-bold text-lg ${isSuccess ? 'bg-emerald-500 shadow-[0_5px_0_#047857]' : 'bg-amber-500 shadow-[0_5px_0_#b45309]'}`;
+            btn.onclick = () => {
+                modal.classList.add('hidden');
+                if (!stayOnLevel) {
+                    if (isLast) showVictory();
+                    else {
+                        currentLevel++;
+                        loadLevel(currentLevel);
+                    }
+                }
+            };
+            modal.classList.remove('hidden');
+        }
+
+        function showVictory() {
+            document.getElementById('victory-player-info').textContent = `${playerInfo.name} | ชั้น ${playerInfo.classRoom} เลขที่ ${playerInfo.number}`;
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('victory-screen').classList.remove('hidden');
+        }
+
+        document.getElementById('play-again-btn').addEventListener('click', () => {
+            document.getElementById('victory-screen').classList.add('hidden');
+            currentLevel = 0;
+            score = 0;
+            updateScoreUI();
+            loadLevel(currentLevel);
+        });
+    </script>
+</body>
+</html>
